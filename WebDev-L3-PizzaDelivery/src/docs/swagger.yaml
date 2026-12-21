@@ -1,0 +1,6 @@
+openapi: 3.0.3
+info:
+  title: Pizza Delivery API
+  description: API for pizza ordering, inventory, payments, and delivery tracking.
+  version: 1.0.0
+paths: {}

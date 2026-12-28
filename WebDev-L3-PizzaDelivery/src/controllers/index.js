@@ -1,0 +1,9 @@
+export { signup }  from "./auth.controller.js";
+export { login } from "./auth.controller.js";
+export { getUserById } from "./user.controller.js";
+export { refresh } from "./auth.controller.js";
+export { logout } from "./auth.controller.js";
+export { verifyEmail } from "./auth.controller.js";
+export { forgotPassword } from "./auth.controller.js";
+export { resetPasswordForm } from "./auth.controller.js";
+export { resetPassword } from "./auth.controller.js";

@@ -1,9 +1,14 @@
 import mongoose from "mongoose";
-import app from "./app.js";
+import app from "./app/app.js";
 import connectMongoDB from "./config/database.js";
+import { env } from "./config/env.js";
 import { logger } from "./utils/logger.js";
-
-const PORT = process.env.PORT ?? 3000;
+import dns from "node:dns";
+// Set DNS servers for development environment to avoid DNS resolution issues
+if (process.env.NODE_ENV === "development") {
+  dns.setServers(["8.8.8.8", "1.1.1.1"]);
+}
+const PORT = env.PORT;
 let server;
 let shuttingDown = false;
 

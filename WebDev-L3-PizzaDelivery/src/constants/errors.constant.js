@@ -1,4 +1,6 @@
 export const ERROR_TYPES = {
+  PrismaClientValidationError: 400,
+  PrismaClientKnownRequestError: 400,
   JsonWebTokenError: 401,
   TokenExpiredError: 401,
   UnauthorizedError: 401,

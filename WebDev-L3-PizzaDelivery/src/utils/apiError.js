@@ -15,8 +15,8 @@
  * "password_change_required" with the wrong code.
  */
 export class AppError extends Error {
-  constructor(status, code) {
-    super(code);
+  constructor(status, code, message = code) {
+    super(message);
 
     // STEP 1: Preserve the original signal under both keys.
     this.status = status;
@@ -39,3 +39,5 @@ export class AppError extends Error {
 export const createAppError = (status, code) => {
   return new AppError(status, code);
 };
+
+export { AppError as ApiError };

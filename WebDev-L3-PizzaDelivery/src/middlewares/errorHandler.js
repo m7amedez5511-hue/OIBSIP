@@ -10,7 +10,7 @@ const formatJoiErrors = (error) => {
   if (error.details && Array.isArray(error.details)) {
     return error.details.map((detail) => ({
       field: detail.path.join("."),
-      code: detail.message,
+      message: detail.message,
     }));
   }
   return null;
@@ -26,7 +26,7 @@ const formatZodErrors = (error) => {
   if (issues && Array.isArray(issues)) {
     return issues.map((err) => ({
       field: err.path.join("."),
-      code: err.message,
+      message: err.message,
     }));
   }
   return null;
@@ -41,7 +41,7 @@ const formatMongooseErrors = (error) => {
   if (error.errors) {
     return Object.keys(error.errors).map((key) => ({
       field: key,
-      code: error.errors[key].message,
+      message: error.errors[key].message,
     }));
   }
   return null;
@@ -53,55 +53,16 @@ const formatMongooseErrors = (error) => {
  * @returns {number} HTTP status code
  */
 const getErrorStatus = (error) => {
-  // Check for validation errors first
   if (error.isJoi || error.name === "ZodError" || error.name === "ValidationError") {
     return 400;
   }
-
-  // Check for MongoDB duplicate key error
   if (error.code === 11000) return ERROR_TYPES["ConflictError"];
-
-  // If status is explicitly set, use it
-  if (error.status) return error.status;
-  if (error.statusCode) return error.statusCode;
-
-  // Check for specific error types
-  // Joi or Zod validation errors
-  if (error.isJoi || error.name === "ZodError") {
-    return "validation_failed";
+  if (Number.isInteger(error.status) && error.status >= 400 && error.status < 600) {
+    return error.status;
   }
-
-  // For Mongoose validation errors
-  if (error.name === "ValidationError") {
-    return "validation_failed";
-  }
-
-  // For MongoDB duplicate key errors
-  if (error.code === 11000) {
-    const field = Object.keys(error.keyPattern || {})[0];
-    return field ? `${field}_already_exists` : "duplicate_entry";
-  }
-
-  // For Mongoose CastError (invalid ObjectId)
-  if (error.name === "CastError") {
-    return "Invalid resource identifier";
-  }
-
-  // For JWT errors
-  if (error.name === "JsonWebTokenError") {
-    return "invalid_token";
-  }
-
-  if (error.name === "TokenExpiredError") {
-    return "token_expired";
-  }
-
-  // Use error message if available
-  if (error.code && typeof error.code === "string") {
-    return error.code;
-  }
-
-  return "internal_error";
+  if (error.name === "CastError") return 400;
+  if (error.name === "JsonWebTokenError" || error.name === "TokenExpiredError") return 401;
+  return 500;
 };
 
 const isDevelopmentEnv = () =>
@@ -220,8 +181,6 @@ const logError = (error, req, status) => {
  * @param {Function} next - Express next middleware function
  */
 const errorHandler = (error, req, res, next) => {
-  const isDevelopment = isDevelopmentEnv();
-
   // Determine status code
   const status = getErrorStatus(error);
 
@@ -232,38 +191,23 @@ const errorHandler = (error, req, res, next) => {
   // Log the error
   logError(error, req, status);
 
-  // Prepare error response
-  const errorResponse = {
-    success: false,
-    message,
-    responseAt: new Date(),
-    error: {
-      code,
-      path: req.originalUrl,
-      details: null,
-    },
-  };
-
-  // Add validation errors if present
+  let errors;
   if (error.isJoi) {
-    errorResponse.error.details = formatJoiErrors(error);
+    errors = formatJoiErrors(error);
   } else if (error.name === "ZodError") {
-    errorResponse.error.details = formatZodErrors(error);
+    errors = formatZodErrors(error);
   } else if (error.name === "ValidationError") {
-    errorResponse.error.details = formatMongooseErrors(error);
+    errors = formatMongooseErrors(error);
   } else if (error.details) {
-    errorResponse.error.details = error.details;
+    errors = error.details;
   }
 
-  // In development, include stack trace
-  if (isDevelopment && status >= 500) {
-    errorResponse.error.stack = error.stack;
-    errorResponse.error.name = error.name;
-    errorResponse.error.dbCode = error.code;
-  }
-
-  // Send error response
-  res.status(status).json(errorResponse);
+  return res.status(status).json({
+    success: false,
+    message: status >= 500 ? defaultMessages[500] : message,
+    ...(errors?.length ? { errors } : {}),
+    code,
+  });
 };
 
 /**
